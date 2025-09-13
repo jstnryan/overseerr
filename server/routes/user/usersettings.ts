@@ -5,7 +5,7 @@ import type {
   UserSettingsGeneralResponse,
   UserSettingsNotificationsResponse,
 } from '@server/interfaces/api/userSettingsInterfaces';
-import { Permission } from '@server/lib/permissions';
+import { Permission, isAdmin } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
@@ -400,8 +400,8 @@ userSettingsRoutes.post<
         return next({ status: 404, message: 'User not found.' });
       }
 
-      // "Owner" user permissions cannot be modified, and users cannot set their own permissions
-      if (user.id === 1 || req.user?.id === user.id) {
+      // Non-Admin users cannot set their own permissions
+      if (req.user?.id === user.id && !isAdmin(user.permissions)) {
         return next({
           status: 403,
           message: 'You do not have permission to modify this user',

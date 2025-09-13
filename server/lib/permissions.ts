@@ -28,6 +28,15 @@ export enum Permission {
   WATCHLIST_VIEW = 134217728,
 }
 
+export const autoApprovePermissions = [
+  Permission.AUTO_APPROVE,
+  Permission.AUTO_APPROVE_MOVIE,
+  Permission.AUTO_APPROVE_TV,
+  Permission.AUTO_APPROVE_4K,
+  Permission.AUTO_APPROVE_4K_MOVIE,
+  Permission.AUTO_APPROVE_4K_TV,
+];
+
 export interface PermissionCheckOptions {
   type: 'and' | 'or';
 }
@@ -68,4 +77,53 @@ export const hasPermission = (
   }
 
   return !!(value & Permission.ADMIN) || !!(value & total);
-};
+}
+
+/**
+ * Takes a Permission and the users permission value and determines
+ * if the user's account has the specified permission(s) set.
+ *
+ * This method is distinct from `hasPermission` in that it doesn't
+ * automatically assume Admin accounts have all permissions.
+ *
+ * @param permissions Single permission or array of permissions
+ * @param value users current permission value
+ * @param options Extra options to control permission check behavior (mainly for arrays)
+ */
+export const permissionSet = (
+  permissions: Permission | Permission[],
+  value: number,
+  options: PermissionCheckOptions = { type: 'and' }
+): boolean => {
+  // No permissions requested
+  if (permissions === 0) {
+    return true;
+  }
+
+  let total = 0;
+
+  if (Array.isArray(permissions)) {
+    switch (options.type) {
+      case 'and':
+        return permissions.every((permission) => !!(value & permission));
+      case 'or':
+        return permissions.some((permission) => !!(value & permission));
+    }
+  } else {
+    total = permissions;
+  }
+
+  return !!(value & total);
+}
+
+/**
+ * Examines a user's permissions value to determine if they have the
+ * Admin permission set.
+ *
+ * @param value user's current permission value
+ */
+export const isAdmin = (
+  value: number
+): boolean => {
+  return !!(value & Permission.ADMIN);
+}

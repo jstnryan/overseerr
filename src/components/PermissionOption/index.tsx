@@ -1,7 +1,7 @@
 import useSettings from '@app/hooks/useSettings';
 import type { User } from '@app/hooks/useUser';
 import { Permission } from '@app/hooks/useUser';
-import { hasPermission } from '@server/lib/permissions';
+import { permissionSet, autoApprovePermissions } from '@server/lib/permissions';
 
 export interface PermissionItem {
   id: string;
@@ -36,32 +36,15 @@ const PermissionOption = ({
 }: PermissionOptionProps) => {
   const settings = useSettings();
 
-  const autoApprovePermissions = [
-    Permission.AUTO_APPROVE,
-    Permission.AUTO_APPROVE_MOVIE,
-    Permission.AUTO_APPROVE_TV,
-    Permission.AUTO_APPROVE_4K,
-    Permission.AUTO_APPROVE_4K_MOVIE,
-    Permission.AUTO_APPROVE_4K_TV,
-  ];
-
   let disabled = false;
-  let checked = hasPermission(option.permission, currentPermission);
+  let checked = permissionSet(option.permission, currentPermission);
 
   if (
-    // Permissions for user ID 1 (Plex server owner) cannot be changed
-    (currentUser && currentUser.id === 1) ||
-    // Admin permission automatically bypasses/grants all other permissions
-    (option.permission !== Permission.ADMIN &&
-      hasPermission(Permission.ADMIN, currentPermission)) ||
-    // Manage Requests permission automatically grants all Auto-Approve permissions
-    (autoApprovePermissions.includes(option.permission) &&
-      hasPermission(Permission.MANAGE_REQUESTS, currentPermission)) ||
     // Selecting a parent permission automatically selects all children
     (!!parent?.permission &&
-      hasPermission(parent.permission, currentPermission))
+      permissionSet(parent.permission, currentPermission))
   ) {
-    disabled = true;
+    // disabled = true;
     checked = true;
   }
 
@@ -74,10 +57,28 @@ const PermissionOption = ({
   }
 
   if (
+    // Server owner can not disable their Admin permission
+    (currentUser && currentUser.id === 1 && option.permission === Permission.ADMIN)
+    // // Permissions for user ID 1 (Plex server owner) cannot be changed
+    // || (currentUser && currentUser.id === 1)
+
+    // // Admin permission automatically bypasses/grants all other permissions except auto-approve
+    // || (option.permission !== Permission.ADMIN &&
+    //   permissionSet(Permission.ADMIN, currentPermission))
+
+    // // Manage Requests permission automatically grants all Auto-Approve permissions
+    // || (autoApprovePermissions.includes(option.permission) &&
+    //   permissionSet(Permission.MANAGE_REQUESTS, currentPermission))
+  ) {
+    disabled = true;
+    checked = true;
+  }
+
+  if (
     // Some permissions are dependent on others; check requirements are fulfilled
     (option.requires &&
       !option.requires.every((requirement) =>
-        hasPermission(requirement.permissions, currentPermission, {
+        permissionSet(requirement.permissions, currentPermission, {
           type: requirement.type ?? 'and',
         })
       )) ||
@@ -114,7 +115,7 @@ const PermissionOption = ({
             disabled={disabled}
             onChange={() => {
               onUpdate(
-                hasPermission(option.permission, currentPermission)
+                permissionSet(option.permission, currentPermission)
                   ? currentPermission - option.permission
                   : currentPermission + option.permission
               );
